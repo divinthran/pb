@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Grand Live Photo Wall</title>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Plus+Jakarta+Sans:wght@400;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-ivory: #FAF7F0;
+      --gold: #C5A059;
+      --gold-dark: #8C6928;
+      --text: #2C2720;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      background: radial-gradient(circle at center, #FFFDF9 0%, #F2EBDC 100%);
+      color: var(--text);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+    header {
+      text-align: center;
+      padding: 28px 20px 18px;
+      border-bottom: 1px solid rgba(197, 160, 89, 0.35);
+      background: rgba(255, 253, 249, 0.85);
+      backdrop-filter: blur(8px);
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+    header h1 {
+      font-family: 'Cinzel', serif;
+      font-size: 2.1rem;
+      color: var(--gold-dark);
+      letter-spacing: 2px;
+    }
+    header p {
+      font-size: 0.85rem;
+      color: #756B5C;
+      margin-top: 4px;
+    }
+
+    /* Shared Polaroid Card */
+    .photo-card {
+      background: #FFFDF9;
+      padding: 12px 12px 18px;
+      border: 1.5px solid var(--gold);
+      border-radius: 10px;
+      box-shadow: 0 18px 40px rgba(140, 105, 40, 0.16);
+      text-align: center;
+    }
+    .photo-card img {
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      object-fit: cover;
+      border-radius: 6px;
+      display: block;
+    }
+    .photo-card .caption {
+      font-family: 'Cinzel', serif;
+      font-size: 0.95rem;
+      color: var(--gold-dark);
+      margin-top: 10px;
+      font-weight: 600;
+    }
+
+    /* ANIMATION 1: 3D Golden Cascade */
+    .mode-cascade {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+      gap: 28px;
+      padding: 36px;
+      max-width: 1600px;
+      margin: 0 auto;
+    }
+    .mode-cascade .photo-card {
+      animation: floatGentle 6s ease-in-out infinite alternate, fadeRise 0.8s ease-out;
+    }
+    .mode-cascade .photo-card:nth-child(even) {
+      animation-delay: 1.5s;
+    }
+    @keyframes floatGentle {
+      from { transform: translateY(0px) rotate(-0.8deg); }
+      to { transform: translateY(-12px) rotate(0.8deg); }
+    }
+    @keyframes fadeRise {
+      from { opacity: 0; transform: scale(0.9) translateY(30px); }
+      to { opacity: 1; transform: scale(1) translateY(0); }
+    }
+
+    /* ANIMATION 2: Royal Spotlight Carousel */
+    .mode-spotlight {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 32px 24px;
+      gap: 28px;
+    }
+    .spotlight-hero {
+      width: 100%;
+      max-width: 720px;
+      transform: scale(1);
+      animation: heroGlow 4s ease-in-out infinite alternate;
+    }
+    .spotlight-strip {
+      display: flex;
+      gap: 16px;
+      overflow-x: auto;
+      max-width: 1400px;
+      padding: 10px;
+    }
+    .spotlight-strip .photo-card {
+      min-width: 210px;
+      max-width: 210px;
+      opacity: 0.85;
+    }
+    @keyframes heroGlow {
+      from { box-shadow: 0 20px 50px rgba(197, 160, 89, 0.25); }
+      to { box-shadow: 0 25px 70px rgba(212, 175, 55, 0.55); }
+    }
+
+    /* ANIMATION 3: Velvet Mosaic 3D Flip */
+    .mode-mosaic {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+      gap: 22px;
+      padding: 32px;
+      perspective: 1200px;
+    }
+    .mode-mosaic .photo-card {
+      animation: flipIn 0.9s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    @keyframes flipIn {
+      from { opacity: 0; transform: rotateY(-75deg) scale(0.92); }
+      to { opacity: 1; transform: rotateY(0deg) scale(1); }
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 100px 20px;
+      font-family: 'Cinzel', serif;
+      color: var(--gold-dark);
+      font-size: 1.3rem;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1 id="wallTitle">✦ Grand Celebration Wall ✦</h1>
+    <p id="wallSub">Live Moments • Powered by Singapore Time</p>
+  </header>
+
+  <main id="wallStage"></main>
+
+  <script>
+    const sessionId = new URLSearchParams(window.location.search).get('s');
+    let knownCount = -1;
+    let currentPhotos = [];
+    let animationMode = 'cascade';
+    let spotlightIndex = 0;
+
+    async function fetchWall() {
+      if (!sessionId) return renderClosed('Missing session code.');
+
+      const res = await fetch(`/api/session/${sessionId}`);
+      const data = await res.json();
+
+      if (!res.ok) return renderClosed(data.error || 'This Photo Wall session has expired.');
+
+      document.getElementById('wallTitle').textContent = `✦ ${data.eventName} ✦`;
+      animationMode = data.animation || 'cascade';
+
+      if (data.photos.length !== knownCount) {
+        knownCount = data.photos.length;
+        currentPhotos = data.photos;
+        spotlightIndex = 0;
+        renderPhotos();
+      }
+    }
+
+    function renderClosed(msg) {
+      document.getElementById('wallStage').innerHTML = `
+        <div class="empty-state">
+          <h2>Session Concluded</h2>
+          <p style="font-family: 'Plus Jakarta Sans', sans-serif; font-size: 1rem; margin-top: 10px; color: #756B5C;">${msg}</p>
+        </div>
+      `;
+    }
+
+    function cardHTML(p) {
+      return `
+        <div class="photo-card">
+          <img src="${p.url}" alt="Guest Photo" loading="lazy" />
+          <div class="caption">${p.guestName}</div>
+        </div>
+      `;
+    }
+
+    function renderPhotos() {
+      const stage = document.getElementById('wallStage');
+      if (!currentPhotos.length) {
+        stage.className = '';
+        stage.innerHTML = `<div class="empty-state">Waiting for the first guest portrait...</div>`;
+        return;
+      }
+
+      if (animationMode === 'spotlight') {
+        stage.className = 'mode-spotlight';
+        const hero = currentPhotos[spotlightIndex % currentPhotos.length];
+        const rest = currentPhotos.slice(0, 12);
+        stage.innerHTML = `
+          <div class="spotlight-hero">${cardHTML(hero)}</div>
+          <div class="spotlight-strip">${rest.map(cardHTML).join('')}</div>
+        `;
+      } else {
+        stage.className = animationMode === 'mosaic' ? 'mode-mosaic' : 'mode-cascade';
+        stage.innerHTML = currentPhotos.map(cardHTML).join('');
+      }
+    }
+
+    // Cycle Spotlight hero every 5 seconds when Spotlight mode is active
+    setInterval(() => {
+      if (animationMode === 'spotlight' && currentPhotos.length > 1) {
+        spotlightIndex++;
+        renderPhotos();
+      }
+    }, 5000);
+
+    fetchWall();
+    setInterval(fetchWall, 5000);
+  </script>
+</body>
+</html>

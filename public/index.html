@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Grand e-Photobooth | Admin Concierge</title>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-ivory: #FAF7F0;
+      --card-cream: #FFFDF9;
+      --gold-primary: #C5A059;
+      --gold-dark: #9A7735;
+      --gold-light: #EAE0C8;
+      --text-charcoal: #2C2720;
+      --text-muted: #756B5C;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      background: radial-gradient(circle at top, #FFFDF9 0%, var(--bg-ivory) 100%);
+      color: var(--text-charcoal);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+    .grand-card {
+      background: var(--card-cream);
+      border: 1px solid var(--gold-primary);
+      box-shadow: 0 20px 50px rgba(154, 119, 53, 0.12), inset 0 0 0 4px #FFFDF9, inset 0 0 0 5px var(--gold-light);
+      border-radius: 16px;
+      width: 100%;
+      max-width: 540px;
+      padding: 40px 36px;
+    }
+    .crest {
+      text-align: center;
+      color: var(--gold-primary);
+      font-size: 1.5rem;
+      letter-spacing: 6px;
+      margin-bottom: 8px;
+    }
+    h1 {
+      font-family: 'Cinzel', serif;
+      text-align: center;
+      font-size: 1.75rem;
+      color: var(--text-charcoal);
+      letter-spacing: 1px;
+      margin-bottom: 6px;
+    }
+    .subtitle {
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 0.9rem;
+      margin-bottom: 28px;
+    }
+    label {
+      display: block;
+      font-size: 0.82rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      color: var(--gold-dark);
+      margin-bottom: 8px;
+    }
+    input, select {
+      width: 100%;
+      padding: 13px 16px;
+      border: 1px solid var(--gold-light);
+      border-radius: 8px;
+      background: #FAF8F3;
+      font-family: inherit;
+      font-size: 0.95rem;
+      color: var(--text-charcoal);
+      margin-bottom: 20px;
+      transition: border-color 0.2s;
+    }
+    input:focus, select:focus {
+      outline: none;
+      border-color: var(--gold-primary);
+      background: #FFFFFF;
+    }
+    .btn-gold {
+      width: 100%;
+      padding: 14px;
+      background: linear-gradient(135deg, #D4AF37 0%, #B08A3E 100%);
+      color: #FFFFFF;
+      font-family: 'Cinzel', serif;
+      font-weight: 700;
+      font-size: 1rem;
+      letter-spacing: 1.5px;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      box-shadow: 0 8px 20px rgba(176, 138, 62, 0.25);
+      transition: transform 0.15s, box-shadow 0.15s;
+    }
+    .btn-gold:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 10px 24px rgba(176, 138, 62, 0.35);
+    }
+    .hidden { display: none; }
+    .error-msg {
+      color: #B42318;
+      background: #FEF3F2;
+      border: 1px solid #FECDCA;
+      padding: 10px 14px;
+      border-radius: 8px;
+      font-size: 0.88rem;
+      margin-bottom: 16px;
+      text-align: center;
+    }
+    .links-box {
+      margin-top: 24px;
+      padding-top: 24px;
+      border-top: 1px solid var(--gold-light);
+    }
+    .link-row {
+      margin-bottom: 16px;
+    }
+    .link-copy {
+      display: flex;
+      gap: 8px;
+    }
+    .link-copy input {
+      margin-bottom: 0;
+      font-size: 0.85rem;
+    }
+    .btn-copy {
+      padding: 0 16px;
+      background: var(--bg-ivory);
+      border: 1px solid var(--gold-primary);
+      color: var(--gold-dark);
+      border-radius: 8px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-copy:hover { background: var(--gold-light); }
+    .sgt-clock {
+      text-align: center;
+      font-size: 0.82rem;
+      color: var(--gold-dark);
+      margin-bottom: 18px;
+      font-weight: 500;
+    }
+  </style>
+</head>
+<body>
+  <div class="grand-card">
+    <div class="crest">✦ ❖ ✦</div>
+    <h1>Grand Atelier</h1>
+    <p class="subtitle">e-Photobooth & Live Wall Concierge</p>
+
+    <div id="errorBox" class="error-msg hidden"></div>
+
+    <!-- Step 1: Admin Login -->
+    <form id="loginForm">
+      <label for="adminPass">Admin Access Passcode</label>
+      <input type="password" id="adminPass" placeholder="Enter administrator password" required />
+      <button type="submit" class="btn-gold">Unlock Concierge</button>
+    </form>
+
+    <!-- Step 2: Session Generator -->
+    <form id="sessionForm" class="hidden">
+      <div class="sgt-clock" id="sgtClock">Loading Singapore Time...</div>
+
+      <label for="eventName">Event Title</label>
+      <input type="text" id="eventName" placeholder="e.g. The Golden Jubilee Gala" required />
+
+      <label for="expirySgt">Session Expiry (Singapore Time - SGT)</label>
+      <input type="datetime-local" id="expirySgt" required />
+
+      <label for="animation">Live Photo Wall Animation</label>
+      <select id="animation">
+        <option value="cascade">3D Golden Cascade (Floating Parallax Stream)</option>
+        <option value="spotlight">Royal Spotlight Carousel (Hero Focus + Orbit)</option>
+        <option value="mosaic">Velvet Mosaic Flip (3D Card Flip Grid)</option>
+      </select>
+
+      <button type="submit" class="btn-gold">Generate Event Links</button>
+
+      <div id="resultLinks" class="links-box hidden">
+        <div class="link-row">
+          <label>Guest e-Photobooth Link</label>
+          <div class="link-copy">
+            <input type="text" id="boothUrl" readonly />
+            <button type="button" class="btn-copy" onclick="copyText('boothUrl')">Copy</button>
+          </div>
+        </div>
+        <div class="link-row">
+          <label>Live Projector Photo Wall Link</label>
+          <div class="link-copy">
+            <input type="text" id="wallUrl" readonly />
+            <button type="button" class="btn-copy" onclick="copyText('wallUrl')">Copy</button>
+          </div>
+        </div>
+      </div>
+    </form>
+  </div>
+
+  <script>
+    let adminToken = '';
+
+    function showError(msg) {
+      const box = document.getElementById('errorBox');
+      box.textContent = msg;
+      box.classList.remove('hidden');
+    }
+
+    function clearError() {
+      document.getElementById('errorBox').classList.add('hidden');
+    }
+
+    function updateSgtClock() {
+      const now = new Date().toLocaleString('en-SG', {
+        timeZone: 'Asia/Singapore',
+        dateStyle: 'medium',
+        timeStyle: 'medium',
+      });
+      document.getElementById('sgtClock').textContent = `Current Singapore Time: ${now} SGT`;
+    }
+
+    function setDefaultSgtExpiry() {
+      // Default to 4 hours from now in Singapore Time
+      const sgtNow = new Date(Date.now() + 8 * 3600 * 1000 + 4 * 3600 * 1000);
+      document.getElementById('expirySgt').value = sgtNow.toISOString().slice(0, 16);
+    }
+
+    document.getElementById('loginForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      clearError();
+      const password = document.getElementById('adminPass').value;
+
+      const res = await fetch('/api/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) return showError(data.error || 'Authentication failed');
+
+      adminToken = data.token;
+      document.getElementById('loginForm').classList.add('hidden');
+      document.getElementById('sessionForm').classList.remove('hidden');
+      setDefaultSgtExpiry();
+      updateSgtClock();
+      setInterval(updateSgtClock, 1000);
+    });
+
+    document.getElementById('sessionForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      clearError();
+
+      const payload = {
+        eventName: document.getElementById('eventName').value,
+        expirySgt: document.getElementById('expirySgt').value,
+        animation: document.getElementById('animation').value,
+      };
+
+      const res = await fetch('/api/sessions', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${adminToken}`,
+        },
+        body: JSON.stringify(payload),
+      });
+
+      const data = await res.json();
+      if (!res.ok) return showError(data.error || 'Failed to generate links');
+
+      const origin = window.location.origin;
+      document.getElementById('boothUrl').value = `${origin}/booth.html?s=${data.id}`;
+      document.getElementById('wallUrl').value = `${origin}/wall.html?s=${data.id}`;
+      document.getElementById('resultLinks').classList.remove('hidden');
+    });
+
+    function copyText(id) {
+      const el = document.getElementById(id);
+      el.select();
+      navigator.clipboard.writeText(el.value);
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Grand e-Photobooth</title>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-ivory: #FAF7F0;
+      --card-cream: #FFFDF9;
+      --gold: #C5A059;
+      --gold-dark: #9A7735;
+      --text: #2C2720;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      background: var(--bg-ivory);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .booth-container {
+      background: var(--card-cream);
+      border: 1.5px solid var(--gold);
+      box-shadow: 0 20px 50px rgba(154, 119, 53, 0.14);
+      border-radius: 18px;
+      max-width: 520px;
+      width: 100%;
+      padding: 28px;
+      text-align: center;
+    }
+    h1 {
+      font-family: 'Cinzel', serif;
+      font-size: 1.5rem;
+      color: var(--gold-dark);
+      margin-bottom: 4px;
+    }
+    .expiry-badge {
+      font-size: 0.78rem;
+      color: #756B5C;
+      margin-bottom: 18px;
+    }
+    .viewport {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      background: #1C1915;
+      border: 3px solid var(--gold);
+      border-radius: 12px;
+      overflow: hidden;
+      margin-bottom: 18px;
+    }
+    video, canvas {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    video { transform: scaleX(-1); }
+    .countdown {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: 'Cinzel', serif;
+      font-size: 5rem;
+      color: #FFFDF9;
+      text-shadow: 0 4px 20px rgba(0,0,0,0.6);
+      background: rgba(44, 39, 32, 0.25);
+    }
+    input {
+      width: 100%;
+      padding: 12px 14px;
+      border: 1px solid #E2D5B7;
+      border-radius: 8px;
+      background: #FAF8F3;
+      margin-bottom: 14px;
+      font-size: 0.95rem;
+      text-align: center;
+    }
+    .btn-row {
+      display: flex;
+      gap: 10px;
+    }
+    button {
+      flex: 1;
+      padding: 14px;
+      border-radius: 8px;
+      font-family: 'Cinzel', serif;
+      font-weight: 700;
+      letter-spacing: 1px;
+      cursor: pointer;
+      border: none;
+    }
+    .btn-primary {
+      background: linear-gradient(135deg, #D4AF37 0%, #B08A3E 100%);
+      color: #FFF;
+    }
+    .btn-secondary {
+      background: #F3ECE0;
+      border: 1px solid var(--gold);
+      color: var(--gold-dark);
+    }
+    .hidden { display: none !important; }
+    .status {
+      margin-top: 14px;
+      font-size: 0.9rem;
+      color: var(--gold-dark);
+      font-weight: 600;
+    }
+  </style>
+</head>
+<body>
+  <div class="booth-container" id="mainCard">
+    <h1 id="eventTitle">Loading Event...</h1>
+    <p class="expiry-badge" id="expiryLabel"></p>
+
+    <div id="boothActive">
+      <div class="viewport">
+        <video id="video" autoplay playsinline></video>
+        <canvas id="canvas" class="hidden"></canvas>
+        <div id="countdown" class="countdown hidden">3</div>
+      </div>
+
+      <input type="text" id="guestName" placeholder="Your Name / Table (Optional)" maxlength="35" />
+
+      <div id="captureControls" class="btn-row">
+        <button class="btn-primary" onclick="startCountdown()">✦ Capture Moment</button>
+      </div>
+
+      <div id="reviewControls" class="btn-row hidden">
+        <button class="btn-secondary" onclick="retake()">Retake</button>
+        <button class="btn-primary" id="uploadBtn" onclick="uploadPhoto()">Post to Wall</button>
+      </div>
+
+      <p class="status" id="statusText"></p>
+    </div>
+  </div>
+
+  <script>
+    const sessionId = new URLSearchParams(window.location.search).get('s');
+    const video = document.getElementById('video');
+    const canvas = document.getElementById('canvas');
+    let eventName = 'Grand Celebration';
+    let photoBlob = null;
+
+    async function init() {
+      if (!sessionId) return showExpired('Invalid Photobooth Link.');
+
+      const res = await fetch(`/api/session/${sessionId}`);
+      const data = await res.json();
+
+      if (!res.ok) return showExpired(data.error || 'This session has expired.');
+
+      eventName = data.eventName;
+      document.getElementById('eventTitle').textContent = eventName;
+      const sgtTime = new Date(data.expiresAt).toLocaleString('en-SG', {
+        timeZone: 'Asia/Singapore',
+        dateStyle: 'medium',
+        timeStyle: 'short',
+      });
+      document.getElementById('expiryLabel').textContent = `Open until ${sgtTime} SGT`;
+
+      // Auto-lock UI the exact second SGT expiry arrives
+      setInterval(() => {
+        if (Date.now() > data.expiresAt) showExpired('Session expired (SGT). Thank you for celebrating!');
+      }, 3000);
+
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 960 } },
+          audio: false,
+        });
+        video.srcObject = stream;
+      } catch (err) {
+        document.getElementById('statusText').textContent = 'Please allow camera access to take photos.';
+      }
+    }
+
+    function showExpired(msg) {
+      document.getElementById('boothActive').innerHTML = `
+        <div style="padding: 40px 10px;">
+          <p style="font-family: 'Cinzel', serif; font-size: 1.2rem; color: #9A7735; margin-bottom: 8px;">Session Closed</p>
+          <p style="color: #756B5C;">${msg}</p>
+        </div>
+      `;
+    }
+
+    function startCountdown() {
+      const cd = document.getElementById('countdown');
+      let count = 3;
+      cd.textContent = count;
+      cd.classList.remove('hidden');
+
+      const timer = setInterval(() => {
+        count--;
+        if (count > 0) {
+          cd.textContent = count;
+        } else {
+          clearInterval(timer);
+          cd.classList.add('hidden');
+          takeSnapshot();
+        }
+      }, 850);
+    }
+
+    function takeSnapshot() {
+      const w = 1200;
+      const h = 900;
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext('2d');
+
+      // Draw mirrored camera image
+      ctx.save();
+      ctx.translate(w, 0);
+      ctx.scale(-1, 1);
+      ctx.drawImage(video, 0, 0, w, h);
+      ctx.restore();
+
+      // Draw Grand Gold & Off-White Frame Overlay
+      ctx.strokeStyle = '#D4AF37';
+      ctx.lineWidth = 24;
+      ctx.strokeRect(12, 12, w - 24, h - 24);
+
+      ctx.strokeStyle = '#FAF7F0';
+      ctx.lineWidth = 4;
+      ctx.strokeRect(30, 30, w - 60, h - 60);
+
+      // Bottom Event Watermark Banner
+      ctx.fillStyle = 'rgba(250, 247, 240, 0.92)';
+      ctx.fillRect(32, h - 92, w - 64, 60);
+      ctx.fillStyle = '#8C6928';
+      ctx.font = 'bold 26px Cinzel, Georgia, serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(`✦  ${eventName.toUpperCase()}  ✦`, w / 2, h - 53);
+
+      video.classList.add('hidden');
+      canvas.classList.remove('hidden');
+      document.getElementById('captureControls').classList.add('hidden');
+      document.getElementById('reviewControls').classList.remove('hidden');
+
+      canvas.toBlob((blob) => { photoBlob = blob; }, 'image/jpeg', 0.9);
+    }
+
+    function retake() {
+      photoBlob = null;
+      canvas.classList.add('hidden');
+      video.classList.remove('hidden');
+      document.getElementById('reviewControls').classList.add('hidden');
+      document.getElementById('captureControls').classList.remove('hidden');
+      document.getElementById('statusText').textContent = '';
+    }
+
+    async function uploadPhoto() {
+      if (!photoBlob) return;
+      const btn = document.getElementById('uploadBtn');
+      btn.disabled = true;
+      btn.textContent = 'Sending...';
+
+      const formData = new FormData();
+      formData.append('sessionId', sessionId);
+      formData.append('guestName', document.getElementById('guestName').value);
+      formData.append('photo', photoBlob, 'capture.jpg');
+
+      const res = await fetch('/api/upload', { method: 'POST', body: formData });
+      const data = await res.json();
+
+      btn.disabled = false;
+      btn.textContent = 'Post to Wall';
+
+      if (!res.ok) {
+        document.getElementById('statusText').textContent = data.error || 'Upload failed.';
+        return;
+      }
+
+      document.getElementById('statusText').textContent = '✦ Displayed on the Live Photo Wall!';
+      setTimeout(retake, 1800);
+    }
+
+    init();
+  </script>
+</body>
+</html>
